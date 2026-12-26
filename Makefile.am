@@ -28,7 +28,6 @@ EXTRA_DIST = \
 	ChangeLog_0.3.1	\
 	README.ko	\
 	config.rpath	\
-	mkinstalldirs	\
 	bootstrap	\
 	scim-hangul.spec
 
@@ -55,6 +54,6 @@ ACLOCAL			= aclocal -I $(ac_aux_dir)
 ACLOCAL_AMFLAGS = -I m4
 
 dist-hook:
-	if test -d .git ; then \
-		git log -name-status --date=iso > $(distdir)/ChangeLog ; \
+	if test -d $(srcdir)/.git ; then \
+		git -C $(srcdir) log --name-status --date=iso > $(distdir)/ChangeLog ; \
 	fi
