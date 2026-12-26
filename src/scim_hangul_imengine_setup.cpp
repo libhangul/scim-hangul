@@ -50,7 +50,12 @@
   #define bind_textdomain_codeset(domain,codeset)
 #endif
 
+// libhangul 0.2.0 declares hangul_ic_get_n_keyboards () and friends, which are
+// used here, after its extern "C" block ends, so C++ would look for mangled
+// names.
+extern "C" {
 #include <hangul.h>
+}
 
 using namespace scim;
 
@@ -218,7 +223,7 @@ on_default_editable_changed          (GtkEditable     *editable,
                                       gpointer         user_data);
 
 static void
-on_default_toggle_button_toggled     (GtkToggleButton *togglebutton,
+on_default_toggle_button_toggled     (GtkCheckButton  *checkbutton,
                                       gpointer         user_data);
 
 static void
@@ -233,6 +238,26 @@ on_default_combo_box_changed         (GtkComboBox *combobox,
 #define gtk_hbox_new(a, b)  gtk_box_new(GTK_ORIENTATION_HORIZONTAL, b)
 #define gtk_vbox_new(a, b)  gtk_box_new(GTK_ORIENTATION_VERTICAL, b)
 #endif
+
+static void
+set_border_width (GtkWidget *widget, int width)
+{
+    gtk_widget_set_margin_start (widget, width);
+    gtk_widget_set_margin_end (widget, width);
+    gtk_widget_set_margin_top (widget, width);
+    gtk_widget_set_margin_bottom (widget, width);
+}
+
+// GTK 4 has no packing options; expanding is a property of the child.
+static void
+box_pack_start (GtkWidget *box, GtkWidget *child, gboolean expand)
+{
+    if (gtk_orientable_get_orientation (GTK_ORIENTABLE (box)) == GTK_ORIENTATION_HORIZONTAL)
+        gtk_widget_set_hexpand (child, expand);
+    else
+        gtk_widget_set_vexpand (child, expand);
+    gtk_box_append (GTK_BOX (box), child);
+}
 
 #if GTK_CHECK_VERSION(2, 12, 0)
 static GtkWidget *
@@ -261,10 +286,10 @@ create_options_page(GtkTooltips *tooltips)
     GtkWidget *button;
 
     vbox = gtk_vbox_new (FALSE, 12);
-    gtk_container_set_border_width(GTK_CONTAINER(vbox), 12);
+    set_border_width(vbox, 12);
 
     button = gtk_check_button_new_with_mnemonic (_("_Use ascii input mode"));
-    gtk_box_pack_start(GTK_BOX(vbox), button, FALSE, FALSE, 0);
+    box_pack_start(vbox, button, FALSE);
 #if GTK_CHECK_VERSION(2, 12, 0)
     gtk_widget_set_tooltip_text(button,
                           _("Whether to enable to change the input mode "
@@ -279,7 +304,7 @@ create_options_page(GtkTooltips *tooltips)
     use_ascii_mode_button = button;
 
     button = gtk_check_button_new_with_mnemonic (_("_Show candidate comment"));
-    gtk_box_pack_start(GTK_BOX(vbox), button, FALSE, FALSE, 0);
+    box_pack_start(vbox, button, FALSE);
 #if GTK_CHECK_VERSION(2, 12, 0)
     gtk_widget_set_tooltip_text(button,
             _("Whether to show the comment of candidates or not."));
@@ -292,7 +317,7 @@ create_options_page(GtkTooltips *tooltips)
     show_candidate_comment_button = button;
 
     button = gtk_check_button_new_with_mnemonic (_("_Commit by word"));
-    gtk_box_pack_start(GTK_BOX(vbox), button, FALSE, FALSE, 0);
+    box_pack_start(vbox, button, FALSE);
 #if GTK_CHECK_VERSION(2, 12, 0)
     gtk_widget_set_tooltip_text(button,
             _("Whether not to commit until any non-hangul character is inputed."));
@@ -306,7 +331,7 @@ create_options_page(GtkTooltips *tooltips)
 
     /* Automatic reorder */
     button = gtk_check_button_new_with_mnemonic (_("Automatic _reordering"));
-    gtk_box_pack_start(GTK_BOX(vbox), button, FALSE, FALSE, 0);
+    box_pack_start(vbox, button, FALSE);
 #if GTK_CHECK_VERSION(2, 12, 0)
     gtk_widget_set_tooltip_text(button,
             _("Whether to reorder jamo automatically, if they are in wrong order."));
@@ -332,30 +357,30 @@ create_keyboard_page(GtkTooltips *tooltips)
     unsigned int i;
 
     GtkWidget *vbox1 = gtk_vbox_new(FALSE, 12);
-    gtk_container_set_border_width(GTK_CONTAINER(vbox1), 12);
+    set_border_width(vbox1, 12);
 
     GtkWidget *label = gtk_label_new("");
     gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
-    gtk_misc_set_alignment(GTK_MISC(label), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(label), 0.0);
     gtk_label_set_markup(GTK_LABEL(label),
             _("<span weight=\"bold\">Keyboard layout</span>"));
-    gtk_box_pack_start(GTK_BOX(vbox1), label, FALSE, TRUE, 0);
+    box_pack_start(vbox1, label, FALSE);
 
     GtkWidget *hbox = gtk_hbox_new(FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox1), hbox, FALSE, TRUE, 0);
+    box_pack_start(vbox1, hbox, FALSE);
 
     label = gtk_label_new("    ");
-    gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, TRUE, 0);
+    box_pack_start(hbox, label, FALSE);
 
     GtkWidget *vbox2 = gtk_vbox_new(FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hbox), vbox2, FALSE, TRUE, 0);
+    box_pack_start(hbox, vbox2, FALSE);
 
 #if GTK_CHECK_VERSION(2, 24, 0)
     GtkWidget *combo_box = gtk_combo_box_text_new();
 #else
     GtkWidget *combo_box = gtk_combo_box_new_text();
 #endif
-    gtk_box_pack_start(GTK_BOX(vbox2), combo_box, FALSE, TRUE, 0);
+    box_pack_start(vbox2, combo_box, FALSE);
 
     unsigned int n = hangul_ic_get_n_keyboards();
     for (i = 0; i < n; i++) {
@@ -373,44 +398,42 @@ create_keyboard_page(GtkTooltips *tooltips)
 
     label = gtk_label_new("");
     gtk_label_set_use_markup(GTK_LABEL(label), TRUE);
-    gtk_misc_set_alignment(GTK_MISC(label), 0.0, 0.5);
+    gtk_label_set_xalign(GTK_LABEL(label), 0.0);
     gtk_label_set_markup(GTK_LABEL(label),
             _("<span weight=\"bold\">Key bindings</span>"));
-    gtk_box_pack_start(GTK_BOX(vbox1), label, FALSE, TRUE, 0);
+    box_pack_start(vbox1, label, FALSE);
 
     hbox = gtk_hbox_new(FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(vbox1), hbox, FALSE, TRUE, 0);
+    box_pack_start(vbox1, hbox, FALSE);
 
     label = gtk_label_new("    ");
-    gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, TRUE, 0);
+    box_pack_start(hbox, label, FALSE);
 
     vbox2 = gtk_vbox_new(FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(hbox), vbox2, TRUE, TRUE, 0);
+    box_pack_start(hbox, vbox2, TRUE);
 
-    GtkWidget *table = gtk_table_new (3, G_N_ELEMENTS(key_bindings), FALSE);
-    gtk_box_pack_start(GTK_BOX(vbox2), table, FALSE, TRUE, 0);
+    GtkWidget *table = gtk_grid_new ();
+    gtk_grid_set_row_spacing (GTK_GRID (table), 8);
+    gtk_grid_set_column_spacing (GTK_GRID (table), 8);
+    box_pack_start(vbox2, table, FALSE);
 
     for (i = 0; i < G_N_ELEMENTS(key_bindings); ++ i) {
         label = gtk_label_new (NULL);
         gtk_label_set_text_with_mnemonic (GTK_LABEL (label), _(key_bindings[i].label));
-        gtk_misc_set_alignment (GTK_MISC (label), 1.0, 0.5);
-        gtk_misc_set_padding (GTK_MISC (label), 4, 0);
-        gtk_table_attach (GTK_TABLE (table), label, 0, 1, i, i+1,
-                          (GtkAttachOptions) (GTK_FILL),
-                          (GtkAttachOptions) (GTK_FILL), 4, 4);
+        gtk_label_set_xalign (GTK_LABEL (label), 1.0);
+        gtk_widget_set_margin_start (label, 4);
+        gtk_widget_set_margin_end (label, 4);
+        gtk_grid_attach (GTK_GRID (table), label, 0, i, 1, 1);
 
         key_bindings[i].entry = gtk_entry_new ();
-        gtk_table_attach (GTK_TABLE (table), key_bindings[i].entry, 1, 2, i, i+1,
-                          (GtkAttachOptions) (GTK_FILL|GTK_EXPAND),
-                          (GtkAttachOptions) (GTK_FILL), 4, 4);
+        gtk_widget_set_hexpand (key_bindings[i].entry, TRUE);
+        gtk_grid_attach (GTK_GRID (table), key_bindings[i].entry, 1, i, 1, 1);
         gtk_editable_set_editable (GTK_EDITABLE (key_bindings[i].entry), FALSE);
-        gtk_entry_set_text (GTK_ENTRY (key_bindings[i].entry),
-                            key_bindings[i].data.c_str());
+        gtk_editable_set_text (GTK_EDITABLE (key_bindings[i].entry),
+                               key_bindings[i].data.c_str());
 
         key_bindings[i].button = gtk_button_new_with_label ("...");
-        gtk_table_attach (GTK_TABLE (table), key_bindings[i].button, 2, 3, i, i+1,
-                          (GtkAttachOptions) (GTK_FILL),
-                          (GtkAttachOptions) (GTK_FILL), 4, 4);
+        gtk_grid_attach (GTK_GRID (table), key_bindings[i].button, 2, i, 1, 1);
         gtk_label_set_mnemonic_widget (GTK_LABEL (label), key_bindings[i].button);
 
         g_signal_connect(G_OBJECT(key_bindings[i].button), "clicked",
@@ -466,8 +489,6 @@ create_setup_window ()
 
     gtk_notebook_set_current_page(GTK_NOTEBOOK (notebook), 0);
 
-    gtk_widget_show_all(notebook);
-
     return notebook;
 }
 
@@ -492,26 +513,26 @@ load_config (const ConfigPointer &config)
     for (unsigned int i = 0; i < G_N_ELEMENTS(key_bindings); ++ i) {
         String text = 
             config->read (String (key_bindings[i].key), key_bindings[i].data);
-        gtk_entry_set_text(GTK_ENTRY(key_bindings[i].entry), text.c_str());
+        gtk_editable_set_text(GTK_EDITABLE(key_bindings[i].entry), text.c_str());
     }
 
     bool stat;
 
     // use ascii input mode
     stat = config->read(String(SCIM_CONFIG_USE_ASCII_MODE), false);
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(use_ascii_mode_button), stat);
+    gtk_check_button_set_active(GTK_CHECK_BUTTON(use_ascii_mode_button), stat);
 
     // show candidate comment option
     stat = config->read(String(SCIM_CONFIG_SHOW_CANDIDATE_COMMENT), true);
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(show_candidate_comment_button), stat);
+    gtk_check_button_set_active(GTK_CHECK_BUTTON(show_candidate_comment_button), stat);
 
     // commit by word or not
     stat = config->read(String(SCIM_CONFIG_COMMIT_BY_WORD), false);
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(commit_by_word_button), stat);
+    gtk_check_button_set_active(GTK_CHECK_BUTTON(commit_by_word_button), stat);
 
     // Automatic reordering mode
     stat = config->read(String(SCIM_CONFIG_AUTO_REORDER), true);
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(auto_reorder_button), stat);
+    gtk_check_button_set_active(GTK_CHECK_BUTTON(auto_reorder_button), stat);
 
     __have_changed = false;
 }
@@ -528,26 +549,26 @@ save_config (const ConfigPointer &config)
     config->write(String(SCIM_CONFIG_LAYOUT), layout);
 
     for (unsigned int i = 0; i < G_N_ELEMENTS(key_bindings); ++ i) {
-        String text = gtk_entry_get_text(GTK_ENTRY(key_bindings[i].entry));
+        String text = gtk_editable_get_text(GTK_EDITABLE(key_bindings[i].entry));
         config->write(String (key_bindings[i].key), text);
     }
 
     gboolean stat;
 
     // use ascii input mode
-    stat = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(use_ascii_mode_button));
+    stat = gtk_check_button_get_active(GTK_CHECK_BUTTON(use_ascii_mode_button));
     config->write(String(SCIM_CONFIG_USE_ASCII_MODE), (bool)stat);
 
     // show candidate comment
-    stat = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(show_candidate_comment_button));
+    stat = gtk_check_button_get_active(GTK_CHECK_BUTTON(show_candidate_comment_button));
     config->write(String(SCIM_CONFIG_SHOW_CANDIDATE_COMMENT), (bool)stat);
 
     // commit by word or not
-    stat = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(commit_by_word_button));
+    stat = gtk_check_button_get_active(GTK_CHECK_BUTTON(commit_by_word_button));
     config->write(String(SCIM_CONFIG_COMMIT_BY_WORD), (bool)stat);
 
     // Automatic reordering mode
-    stat = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(auto_reorder_button));
+    stat = gtk_check_button_get_active(GTK_CHECK_BUTTON(auto_reorder_button));
     config->write(String(SCIM_CONFIG_AUTO_REORDER), (bool)stat);
 
     __have_changed = false;
@@ -567,7 +588,7 @@ on_default_editable_changed (GtkEditable *editable,
 }
 
 static void
-on_default_toggle_button_toggled (GtkToggleButton *togglebutton,
+on_default_toggle_button_toggled (GtkCheckButton  *checkbutton,
                                   gpointer         user_data)
 {
     __have_changed = true;
@@ -581,6 +602,26 @@ on_default_combo_box_changed(GtkComboBox *combobox,
 }
 
 static void
+on_key_selection_dialog_response (GtkWidget *dialog,
+                                  gint       response,
+                                  gpointer   user_data)
+{
+    KeyBindingData *data = static_cast<KeyBindingData *> (user_data);
+
+    if (response == SCIM_KEY_SELECTION_RESPONSE_OK) {
+        const gchar *keys = scim_key_selection_dialog_get_keys (
+                        SCIM_KEY_SELECTION_DIALOG (dialog));
+
+        if (!keys) keys = "";
+
+        if (strcmp (keys, gtk_editable_get_text (GTK_EDITABLE (data->entry))) != 0)
+            gtk_editable_set_text (GTK_EDITABLE (data->entry), keys);
+    }
+
+    gtk_window_destroy (GTK_WINDOW (dialog));
+}
+
+static void
 on_default_key_selection_clicked (GtkButton *button,
                                   gpointer   user_data)
 {
@@ -588,25 +629,22 @@ on_default_key_selection_clicked (GtkButton *button,
 
     if (data) {
         GtkWidget *dialog = scim_key_selection_dialog_new (_(data->title));
-        gint result;
+        GtkRoot   *root   = gtk_widget_get_root (GTK_WIDGET (button));
 
         scim_key_selection_dialog_set_keys (
             SCIM_KEY_SELECTION_DIALOG (dialog),
-            gtk_entry_get_text (GTK_ENTRY (data->entry)));
+            gtk_editable_get_text (GTK_EDITABLE (data->entry)));
 
-        result = gtk_dialog_run (GTK_DIALOG (dialog));
+        if (root && GTK_IS_WINDOW (root))
+            gtk_window_set_transient_for (GTK_WINDOW (dialog), GTK_WINDOW (root));
+        gtk_window_set_modal (GTK_WINDOW (dialog), TRUE);
+        gtk_window_set_destroy_with_parent (GTK_WINDOW (dialog), TRUE);
 
-        if (result == GTK_RESPONSE_OK) {
-            const gchar *keys = scim_key_selection_dialog_get_keys (
-                            SCIM_KEY_SELECTION_DIALOG (dialog));
+        // GTK 4 has no gtk_dialog_run; the result arrives in "response".
+        g_signal_connect (dialog, "response",
+                          G_CALLBACK (on_key_selection_dialog_response), data);
 
-            if (!keys) keys = "";
-
-            if (strcmp (keys, gtk_entry_get_text (GTK_ENTRY (data->entry))) != 0)
-                gtk_entry_set_text (GTK_ENTRY (data->entry), keys);
-        }
-
-        gtk_widget_destroy (dialog);
+        gtk_window_present (GTK_WINDOW (dialog));
     }
 }
 

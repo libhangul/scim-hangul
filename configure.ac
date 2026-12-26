@@ -55,7 +55,8 @@ SCIM_VERSION=0.99.8
 PKG_CHECK_MODULES(SCIM,[scim >= $SCIM_VERSION])
 
 # Check if we should build setup module
-PKG_CHECK_MODULES(SCIM_GTKUTILS,[scim-gtkutils >= $SCIM_VERSION],
+# The setup module uses the GTK 4 scim-gtkutils of scim 1.5.
+PKG_CHECK_MODULES(SCIM_GTKUTILS,[scim-gtkutils >= 1.5.0],
 		  		[SCIM_HAS_GTKUTILS=yes],
 				[SCIM_HAS_GTKUTILS=no])
 
