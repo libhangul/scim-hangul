@@ -38,7 +38,7 @@
 #include <scim.h>
 #include "scim_hangul_imengine.h"
 
-#ifdef HAVE_GETTEXT
+#if ENABLE_NLS
   #include <libintl.h>
   #define _(String) dgettext(GETTEXT_PACKAGE,String)
   #define N_(String) (String)
